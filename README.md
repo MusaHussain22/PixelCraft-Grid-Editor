@@ -2,7 +2,10 @@
 
 Single-file, zero-dependency web app for turning calligraphy photos into editable pixel grids.
 
-Open `index.html` locally in a browser, or use the GitHub Pages link after publishing.
+Open `index.html` locally in a browser, or use the live GitHub Pages app:
+
+- Repo: https://github.com/MusaHussain22/PixelCraft-Grid-Editor
+- Live app: https://musahussain22.github.io/PixelCraft-Grid-Editor/
 
 ## What it does
 
