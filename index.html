@@ -1,0 +1,1517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PixelCraft Grid Editor</title>
+  <meta name="description" content="Turn calligraphy photos into editable pixel grids. Single-file, no dependencies.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f6e6b'/%3E%3Cpath d='M7 23c4-10 6-14 9-14 2 0 3 2 2 5l-3 9h4l2-6c1-3 3-4 5-3' fill='none' stroke='%23f7f3ea' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --paper: #efe6d6;
+      --panel: #f8f3e8;
+      --panel-2: #fffdf8;
+      --ink: #1c1917;
+      --muted: #6b6258;
+      --line: #d7cbb8;
+      --teal: #0f6e6b;
+      --teal-2: #14837f;
+      --teal-soft: #d7ecea;
+      --danger: #9b3a2f;
+      --shadow: 0 10px 30px rgba(48, 36, 20, 0.08);
+      --radius: 14px;
+      --mono: "Cascadia Mono", "Consolas", "Segoe UI Mono", monospace;
+      --sans: "Segoe UI", "Trebuchet MS", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      font-family: var(--sans);
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, rgba(15, 110, 107, 0.08), transparent 28%),
+        linear-gradient(180deg, #f4ecdf 0%, var(--paper) 100%);
+    }
+
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .app {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 12px;
+    }
+
+    header.app-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: flex-start;
+      margin-bottom: 12px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      letter-spacing: 0.01em;
+    }
+
+    .brand p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .status {
+      min-width: 180px;
+      text-align: right;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    .banner {
+      display: none;
+      margin-bottom: 12px;
+      padding: 10px 12px;
+      border: 1px solid #e2c48a;
+      background: #fff6e4;
+      border-radius: 10px;
+      color: #6a4b16;
+      font-size: 0.9rem;
+    }
+
+    .banner.show { display: block; }
+    .banner a { color: var(--teal); }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(240px, 300px) minmax(280px, 1fr) minmax(250px, 300px);
+      gap: 12px;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 12px;
+    }
+
+    .panel h2 {
+      margin: 0 0 10px;
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+
+    .drop {
+      border: 1.5px dashed #b9aa93;
+      border-radius: 12px;
+      background: var(--panel-2);
+      min-height: 92px;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      padding: 12px;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .drop.dragover {
+      border-color: var(--teal);
+      background: var(--teal-soft);
+      color: var(--ink);
+    }
+
+    .row, .btn-row, .preset-row, .tool-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .btn-row, .preset-row, .tool-row { margin: 8px 0; }
+
+    .btn, .tool, .preset {
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+      color: var(--ink);
+      border-radius: 9px;
+      padding: 6px 10px;
+    }
+
+    .btn.primary, .tool.active, .preset.active {
+      background: var(--teal);
+      border-color: var(--teal);
+      color: white;
+    }
+
+    .btn.ghost { background: transparent; }
+    .btn.danger { color: var(--danger); }
+
+    label.field {
+      display: grid;
+      gap: 4px;
+      margin: 8px 0;
+      font-size: 0.88rem;
+    }
+
+    label.inline {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin: 6px 0;
+      font-size: 0.88rem;
+    }
+
+    input[type="range"] { width: 100%; }
+    input[type="number"] {
+      width: 68px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 4px 6px;
+      background: white;
+    }
+
+    .hint {
+      color: var(--muted);
+      font-size: 0.78rem;
+      line-height: 1.35;
+      margin: 6px 0 0;
+    }
+
+    .canvas-wrap {
+      background:
+        linear-gradient(45deg, #e7dfd1 25%, transparent 25%) 0 0 / 16px 16px,
+        linear-gradient(-45deg, #e7dfd1 25%, transparent 25%) 0 8px / 16px 16px,
+        linear-gradient(45deg, transparent 75%, #e7dfd1 75%) 8px -8px / 16px 16px,
+        linear-gradient(-45deg, transparent 75%, #e7dfd1 75%) -8px 0 / 16px 16px,
+        #f3eee4;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      min-height: 220px;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .canvas-wrap.grid-stage { min-height: 420px; }
+
+    canvas { display: block; max-width: 100%; height: auto; }
+    #sourceCanvas { cursor: crosshair; }
+    #gridCanvas { image-rendering: pixelated; image-rendering: crisp-edges; cursor: crosshair; touch-action: none; }
+    #gridCanvas.tool-pan { cursor: grab; }
+    #gridCanvas.tool-pan.dragging { cursor: grabbing; }
+
+    .meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 0.8rem;
+      font-family: var(--mono);
+    }
+
+    .section + .section {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+    }
+
+    .hidden { display: none !important; }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+    }
+
+    @media (max-width: 980px) {
+      .layout { grid-template-columns: 1fr; }
+      .canvas-wrap.grid-stage { min-height: 320px; }
+      header.app-head { flex-direction: column; }
+      .status { text-align: left; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="app-head">
+      <div class="brand">
+        <h1>PixelCraft Grid Editor</h1>
+        <p>Clean calligraphy photos, pixelate them onto a craft grid, then edit and export.</p>
+      </div>
+      <div class="status" id="statusText">Ready. Upload an image or load the sample.</div>
+    </header>
+
+    <div class="banner" id="sandboxBanner">
+      This page is embedded. If file upload is blocked by the sandbox, <a id="openTabLink" href="#" target="_blank" rel="noopener">open PixelCraft in a new tab</a>, paste an image with Ctrl+V, or import a JSON project.
+    </div>
+
+    <div class="layout">
+      <section class="panel">
+        <h2>Source &amp; cleanup</h2>
+        <div class="drop" id="dropZone">
+          <div>
+            <strong>Drop PNG / JPG / WEBP</strong><br>
+            or paste with Ctrl+V
+            <div class="btn-row" style="justify-content:center">
+              <button class="btn primary" id="pickBtn" type="button">Choose image</button>
+              <button class="btn" id="sampleBtn" type="button">Load sample</button>
+            </div>
+          </div>
+        </div>
+        <input class="sr-only" id="fileInput" type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp">
+
+        <div class="canvas-wrap" id="sourceWrap">
+          <canvas id="sourceCanvas" width="280" height="210"></canvas>
+        </div>
+        <div class="meta">
+          <span id="sourceMeta">No image</span>
+          <span id="cropMeta">Crop: full</span>
+        </div>
+
+        <div class="section">
+          <label class="field">Ink threshold <span id="thresholdVal">128</span>
+            <input id="threshold" type="range" min="0" max="255" value="128">
+          </label>
+          <label class="inline"><input id="invert" type="checkbox"> Invert (light ink on dark paper)</label>
+          <label class="inline"><input id="strokePreserve" type="checkbox" checked> Preserve thin strokes</label>
+          <label class="inline"><input id="keepColor" type="checkbox"> Keep sampled ink color</label>
+          <label class="inline"><input id="cropEnabled" type="checkbox" checked> Enable crop box</label>
+          <div class="btn-row">
+            <button class="btn" id="resetCropBtn" type="button">Reset crop</button>
+            <button class="btn primary" id="repixelBtn" type="button">Re-pixelate</button>
+          </div>
+          <p class="hint">Drag on the source preview to trim pens, fingers, or watermarks. Re-pixelate always samples from this crop, so resolution changes never destroy the original photo.</p>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Pixel grid</h2>
+        <div class="tool-row" id="toolRow">
+          <button class="tool active" data-tool="pan" type="button">Move / Pan</button>
+          <button class="tool" data-tool="select" type="button">Select &amp; Move</button>
+          <button class="tool" data-tool="brush" type="button">Brush</button>
+          <button class="tool" data-tool="eraser" type="button">Eraser</button>
+          <button class="btn" id="undoBtn" type="button">Undo</button>
+          <button class="btn" id="redoBtn" type="button">Redo</button>
+        </div>
+        <div class="canvas-wrap grid-stage" id="gridWrap">
+          <canvas id="gridCanvas" width="512" height="512"></canvas>
+        </div>
+        <div class="meta">
+          <span id="gridMeta">64 × 64</span>
+          <span id="hoverMeta">Cell —</span>
+        </div>
+        <p class="hint">Right-click drag erases. Arrow keys nudge the layer. Ctrl/Cmd+Z undoes, Ctrl/Cmd+Y redoes. Enter stamps a lifted selection.</p>
+      </section>
+
+      <section class="panel">
+        <h2>Grid, edit, export</h2>
+
+        <div class="section" style="margin-top:0;padding-top:0;border:0">
+          <label class="field">Resolution <span id="resVal">64 × 64</span>
+            <input id="resolution" type="range" min="16" max="128" value="64">
+          </label>
+          <div class="preset-row">
+            <button class="preset" data-size="32" type="button">32×32</button>
+            <button class="preset active" data-size="64" type="button">64×64</button>
+            <button class="preset" data-size="96" type="button">96×96</button>
+            <button class="preset" data-size="128" type="button">128×128</button>
+          </div>
+          <label class="inline"><input id="showGrid" type="checkbox" checked> Grid lines</label>
+          <label class="inline"><input id="showGuides" type="checkbox" checked> Major section guides</label>
+          <label class="field">Guide every
+            <select id="guideEvery">
+              <option value="8" selected>8 cells</option>
+              <option value="10">10 cells</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="section">
+          <label class="field">Brush size
+            <input id="brushSize" type="range" min="1" max="8" value="1">
+          </label>
+          <label class="inline">Ink color <input id="brushColor" type="color" value="#1c1917"></label>
+          <div class="row">
+            <label class="inline">Nudge X <input id="nudgeX" type="number" value="0"></label>
+            <label class="inline">Y <input id="nudgeY" type="number" value="0"></label>
+            <button class="btn" id="applyNudgeBtn" type="button">Apply</button>
+          </div>
+          <label class="inline"><input id="wrapMove" type="checkbox"> Wrap when moving</label>
+          <div class="btn-row">
+            <button class="btn" id="stampBtn" type="button">Stamp selection</button>
+            <button class="btn" id="clearSelBtn" type="button">Clear selection</button>
+            <button class="btn danger" id="clearGridBtn" type="button">Clear grid</button>
+          </div>
+        </div>
+
+        <div class="section">
+          <label class="field">PNG scale
+            <select id="exportScale">
+              <option value="8">8 px / cell</option>
+              <option value="16" selected>16 px / cell</option>
+              <option value="24">24 px / cell</option>
+              <option value="32">32 px / cell</option>
+            </select>
+          </label>
+          <label class="inline"><input id="exportWhite" type="checkbox"> White background instead of transparent</label>
+          <div class="btn-row">
+            <button class="btn primary" id="exportPngBtn" type="button">Export PNG</button>
+            <button class="btn" id="exportGridPngBtn" type="button">Export PNG + grid</button>
+          </div>
+          <div class="btn-row">
+            <button class="btn" id="exportJsonBtn" type="button">Export JSON</button>
+            <button class="btn" id="importJsonBtn" type="button">Import JSON</button>
+          </div>
+          <input class="sr-only" id="jsonInput" type="file" accept="application/json,.json">
+          <p class="hint">JSON keeps the edited grid for sandboxed embeds. If a download is blocked, the file opens in a new tab so you can save it.</p>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    "use strict";
+
+    const MAX_HISTORY = 50;
+    const $ = (id) => document.getElementById(id);
+
+    const els = {
+      status: $("statusText"),
+      banner: $("sandboxBanner"),
+      openTab: $("openTabLink"),
+      drop: $("dropZone"),
+      file: $("fileInput"),
+      pick: $("pickBtn"),
+      sample: $("sampleBtn"),
+      sourceCanvas: $("sourceCanvas"),
+      sourceWrap: $("sourceWrap"),
+      sourceMeta: $("sourceMeta"),
+      cropMeta: $("cropMeta"),
+      threshold: $("threshold"),
+      thresholdVal: $("thresholdVal"),
+      invert: $("invert"),
+      strokePreserve: $("strokePreserve"),
+      keepColor: $("keepColor"),
+      cropEnabled: $("cropEnabled"),
+      resetCrop: $("resetCropBtn"),
+      repixel: $("repixelBtn"),
+      gridCanvas: $("gridCanvas"),
+      gridWrap: $("gridWrap"),
+      gridMeta: $("gridMeta"),
+      hoverMeta: $("hoverMeta"),
+      resolution: $("resolution"),
+      resVal: $("resVal"),
+      showGrid: $("showGrid"),
+      showGuides: $("showGuides"),
+      guideEvery: $("guideEvery"),
+      brushSize: $("brushSize"),
+      brushColor: $("brushColor"),
+      nudgeX: $("nudgeX"),
+      nudgeY: $("nudgeY"),
+      applyNudge: $("applyNudgeBtn"),
+      wrapMove: $("wrapMove"),
+      stamp: $("stampBtn"),
+      clearSel: $("clearSelBtn"),
+      clearGrid: $("clearGridBtn"),
+      undo: $("undoBtn"),
+      redo: $("redoBtn"),
+      exportScale: $("exportScale"),
+      exportWhite: $("exportWhite"),
+      exportPng: $("exportPngBtn"),
+      exportGridPng: $("exportGridPngBtn"),
+      exportJson: $("exportJsonBtn"),
+      importJson: $("importJsonBtn"),
+      jsonInput: $("jsonInput")
+    };
+
+    const sourceCtx = els.sourceCanvas.getContext("2d");
+    const gridCtx = els.gridCanvas.getContext("2d");
+    const pixelCanvas = document.createElement("canvas");
+    const pixelCtx = pixelCanvas.getContext("2d");
+
+    const state = {
+      image: null,
+      imageName: "",
+      crop: null,
+      cropEnabled: true,
+      threshold: 128,
+      invert: false,
+      strokePreserve: true,
+      keepColor: false,
+      gridSize: 64,
+      pendingSize: 64,
+      pixels: new Uint8ClampedArray(64 * 64 * 4),
+      tool: "pan",
+      brushSize: 1,
+      brushColor: "#1c1917",
+      showGrid: true,
+      showGuides: true,
+      guideEvery: 8,
+      wrapMove: false,
+      edited: false,
+      undo: [],
+      redo: [],
+      hover: null,
+      selection: null,
+      floating: null,
+      drag: null
+    };
+
+    function setStatus(msg) { els.status.textContent = msg; }
+
+    function hexToRgba(hex) {
+      const n = hex.replace("#", "");
+      return [
+        parseInt(n.slice(0, 2), 16),
+        parseInt(n.slice(2, 4), 16),
+        parseInt(n.slice(4, 6), 16),
+        255
+      ];
+    }
+
+    function clonePixels(src) { return new Uint8ClampedArray(src); }
+
+    function snapshot() {
+      return {
+        gridSize: state.gridSize,
+        pendingSize: state.pendingSize,
+        pixels: clonePixels(state.pixels),
+        edited: state.edited,
+        crop: state.crop ? { ...state.crop } : null,
+        threshold: state.threshold,
+        invert: state.invert
+      };
+    }
+
+    function restore(snap) {
+      state.gridSize = snap.gridSize;
+      state.pendingSize = snap.pendingSize;
+      state.pixels = clonePixels(snap.pixels);
+      state.edited = snap.edited;
+      state.crop = snap.crop ? { ...snap.crop } : null;
+      state.threshold = snap.threshold;
+      state.invert = snap.invert;
+      state.selection = null;
+      state.floating = null;
+      syncControlsFromState();
+      renderAll();
+    }
+
+    function pushUndo() {
+      state.undo.push(snapshot());
+      if (state.undo.length > MAX_HISTORY) state.undo.shift();
+      state.redo = [];
+      updateHistoryButtons();
+    }
+
+    function undo() {
+      if (!state.undo.length) return;
+      state.redo.push(snapshot());
+      restore(state.undo.pop());
+      updateHistoryButtons();
+      setStatus("Undid last edit.");
+    }
+
+    function redo() {
+      if (!state.redo.length) return;
+      state.undo.push(snapshot());
+      restore(state.redo.pop());
+      updateHistoryButtons();
+      setStatus("Redid last edit.");
+    }
+
+    function updateHistoryButtons() {
+      els.undo.disabled = !state.undo.length;
+      els.redo.disabled = !state.redo.length;
+    }
+
+    function syncControlsFromState() {
+      els.threshold.value = String(state.threshold);
+      els.thresholdVal.textContent = String(state.threshold);
+      els.invert.checked = state.invert;
+      els.resolution.value = String(state.pendingSize);
+      els.resVal.textContent = state.pendingSize + " × " + state.pendingSize;
+      document.querySelectorAll(".preset").forEach((btn) => {
+        btn.classList.toggle("active", Number(btn.dataset.size) === state.pendingSize);
+      });
+    }
+
+    function fullCrop() {
+      if (!state.image) return { x: 0, y: 0, w: 1, h: 1 };
+      return { x: 0, y: 0, w: state.image.width, h: state.image.height };
+    }
+
+    function activeCrop() {
+      if (!state.image) return fullCrop();
+      if (!state.cropEnabled || !state.crop) return fullCrop();
+      const c = state.crop;
+      const x = Math.max(0, Math.min(state.image.width - 1, Math.round(c.x)));
+      const y = Math.max(0, Math.min(state.image.height - 1, Math.round(c.y)));
+      const w = Math.max(1, Math.min(state.image.width - x, Math.round(c.w)));
+      const h = Math.max(1, Math.min(state.image.height - y, Math.round(c.h)));
+      return { x, y, w, h };
+    }
+
+    function luminance(r, g, b) {
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }
+
+    function idx(x, y, size) {
+      return (y * size + x) * 4;
+    }
+
+    function inGrid(x, y) {
+      return x >= 0 && y >= 0 && x < state.gridSize && y < state.gridSize;
+    }
+
+    function getPixel(x, y) {
+      const i = idx(x, y, state.gridSize);
+      return [state.pixels[i], state.pixels[i + 1], state.pixels[i + 2], state.pixels[i + 3]];
+    }
+
+    function setPixel(x, y, rgba) {
+      if (!inGrid(x, y)) return;
+      const i = idx(x, y, state.gridSize);
+      state.pixels[i] = rgba[0];
+      state.pixels[i + 1] = rgba[1];
+      state.pixels[i + 2] = rgba[2];
+      state.pixels[i + 3] = rgba[3];
+    }
+
+    function resizeBuffer(size) {
+      state.gridSize = size;
+      state.pixels = new Uint8ClampedArray(size * size * 4);
+      pixelCanvas.width = size;
+      pixelCanvas.height = size;
+    }
+
+    function loadImageElement(img, name) {
+      state.image = img;
+      state.imageName = name || "image";
+      state.crop = fullCrop();
+      state.edited = false;
+      pixelate(false);
+      setStatus("Loaded " + state.imageName + ".");
+    }
+
+    function readFile(file) {
+      if (!file) return;
+      const okType = /image\/(png|jpeg|webp)/.test(file.type) || /\.(png|jpe?g|webp)$/i.test(file.name);
+      if (!okType) {
+        setStatus("Please use a PNG, JPG, or WEBP image.");
+        return;
+      }
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = function () {
+        URL.revokeObjectURL(url);
+        loadImageElement(img, file.name);
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(url);
+        setStatus("Could not read that image.");
+      };
+      img.src = url;
+    }
+
+    function makeSample() {
+      const c = document.createElement("canvas");
+      c.width = 720;
+      c.height = 520;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#f0e2c8";
+      ctx.fillRect(0, 0, c.width, c.height);
+      for (let i = 0; i < 1800; i++) {
+        ctx.fillStyle = "rgba(120, 90, 50," + (Math.random() * 0.08) + ")";
+        ctx.fillRect(Math.random() * c.width, Math.random() * c.height, 2, 2);
+      }
+      ctx.strokeStyle = "#2a2118";
+      ctx.lineWidth = 16;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(150, 390);
+      ctx.bezierCurveTo(150, 180, 210, 90, 250, 150);
+      ctx.bezierCurveTo(290, 210, 250, 340, 300, 360);
+      ctx.bezierCurveTo(360, 384, 390, 140, 430, 150);
+      ctx.bezierCurveTo(490, 166, 470, 360, 560, 340);
+      ctx.stroke();
+      ctx.fillStyle = "#1d4e89";
+      ctx.save();
+      ctx.translate(620, 430);
+      ctx.rotate(-0.7);
+      ctx.fillRect(-18, -120, 28, 150);
+      ctx.fillStyle = "#c9a227";
+      ctx.fillRect(-18, 20, 28, 18);
+      ctx.fillStyle = "#222";
+      ctx.beginPath();
+      ctx.moveTo(-18, 38);
+      ctx.lineTo(10, 38);
+      ctx.lineTo(-4, 78);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = "rgba(80,80,80,0.35)";
+      ctx.font = "28px Segoe UI";
+      ctx.fillText("SAMPLE", 28, 48);
+      const img = new Image();
+      img.onload = function () { loadImageElement(img, "sample-cursive-m.png"); };
+      img.src = c.toDataURL("image/png");
+    }
+
+    function pixelate(recordHistory) {
+      if (!state.image) {
+        setStatus("Upload an image before pixelating.");
+        return;
+      }
+      if (recordHistory) pushUndo();
+      const size = state.pendingSize;
+      resizeBuffer(size);
+      const crop = activeCrop();
+      const tmp = document.createElement("canvas");
+      tmp.width = crop.w;
+      tmp.height = crop.h;
+      const tctx = tmp.getContext("2d");
+      tctx.drawImage(state.image, crop.x, crop.y, crop.w, crop.h, 0, 0, crop.w, crop.h);
+      const src = tctx.getImageData(0, 0, crop.w, crop.h).data;
+      const ink = hexToRgba(state.brushColor);
+
+      for (let gy = 0; gy < size; gy++) {
+        for (let gx = 0; gx < size; gx++) {
+          const x0 = Math.floor(gx * crop.w / size);
+          const x1 = Math.max(x0 + 1, Math.floor((gx + 1) * crop.w / size));
+          const y0 = Math.floor(gy * crop.h / size);
+          const y1 = Math.max(y0 + 1, Math.floor((gy + 1) * crop.h / size));
+          let r = 0, g = 0, b = 0, n = 0, minL = 255, maxL = 0;
+          for (let y = y0; y < y1; y++) {
+            for (let x = x0; x < x1; x++) {
+              const i = (y * crop.w + x) * 4;
+              const pr = src[i], pg = src[i + 1], pb = src[i + 2];
+              const lum = luminance(pr, pg, pb);
+              r += pr; g += pg; b += pb; n++;
+              if (lum < minL) minL = lum;
+              if (lum > maxL) maxL = lum;
+            }
+          }
+          r /= n; g /= n; b /= n;
+          const avgL = luminance(r, g, b);
+          let isInk;
+          if (state.invert) {
+            isInk = state.strokePreserve ? maxL >= state.threshold : avgL >= state.threshold;
+          } else {
+            isInk = state.strokePreserve ? minL <= state.threshold : avgL <= state.threshold;
+          }
+          const i = idx(gx, gy, size);
+          if (isInk) {
+            if (state.keepColor) {
+              state.pixels[i] = r;
+              state.pixels[i + 1] = g;
+              state.pixels[i + 2] = b;
+            } else {
+              state.pixels[i] = ink[0];
+              state.pixels[i + 1] = ink[1];
+              state.pixels[i + 2] = ink[2];
+            }
+            state.pixels[i + 3] = 255;
+          }
+        }
+      }
+      state.edited = false;
+      state.selection = null;
+      state.floating = null;
+      renderAll();
+      setStatus("Pixelated crop to " + size + " × " + size + ".");
+    }
+
+    function renderSource() {
+      const canvas = els.sourceCanvas;
+      const wrap = els.sourceWrap;
+      const maxW = Math.max(220, wrap.clientWidth - 8);
+      const maxH = 280;
+      if (!state.image) {
+        canvas.width = maxW;
+        canvas.height = 210;
+        sourceCtx.fillStyle = "#f4eee3";
+        sourceCtx.fillRect(0, 0, canvas.width, canvas.height);
+        sourceCtx.fillStyle = "#8a7d6d";
+        sourceCtx.font = "14px Segoe UI";
+        sourceCtx.fillText("Original preview", 16, 28);
+        els.sourceMeta.textContent = "No image";
+        els.cropMeta.textContent = "Crop: full";
+        return;
+      }
+      const scale = Math.min(maxW / state.image.width, maxH / state.image.height, 1);
+      canvas.width = Math.max(1, Math.round(state.image.width * scale));
+      canvas.height = Math.max(1, Math.round(state.image.height * scale));
+      sourceCtx.imageSmoothingEnabled = true;
+      sourceCtx.drawImage(state.image, 0, 0, canvas.width, canvas.height);
+
+      const crop = activeCrop();
+      const sx = canvas.width / state.image.width;
+      const sy = canvas.height / state.image.height;
+      sourceCtx.fillStyle = "rgba(20, 16, 12, 0.38)";
+      sourceCtx.fillRect(0, 0, canvas.width, canvas.height);
+      sourceCtx.drawImage(
+        state.image,
+        crop.x, crop.y, crop.w, crop.h,
+        crop.x * sx, crop.y * sy, crop.w * sx, crop.h * sy
+      );
+      if (state.cropEnabled) {
+        sourceCtx.strokeStyle = "#0f6e6b";
+        sourceCtx.lineWidth = 2;
+        sourceCtx.strokeRect(crop.x * sx + 1, crop.y * sy + 1, crop.w * sx - 2, crop.h * sy - 2);
+        sourceCtx.fillStyle = "#0f6e6b";
+        const handles = [
+          [crop.x, crop.y], [crop.x + crop.w, crop.y],
+          [crop.x, crop.y + crop.h], [crop.x + crop.w, crop.y + crop.h]
+        ];
+        handles.forEach(([hx, hy]) => {
+          sourceCtx.fillRect(hx * sx - 4, hy * sy - 4, 8, 8);
+        });
+      }
+      els.sourceMeta.textContent = state.image.width + " × " + state.image.height;
+      els.cropMeta.textContent = "Crop: " + crop.w + " × " + crop.h;
+    }
+
+    function cellSizeForView() {
+      const wrap = els.gridWrap;
+      const avail = Math.max(240, Math.min(wrap.clientWidth - 16, wrap.clientHeight - 16, 640));
+      return Math.max(2, Math.floor(avail / state.gridSize));
+    }
+
+    function renderGrid() {
+      const size = state.gridSize;
+      pixelCanvas.width = size;
+      pixelCanvas.height = size;
+      pixelCtx.putImageData(new ImageData(clonePixels(state.pixels), size, size), 0, 0);
+
+      const cell = cellSizeForView();
+      const dim = cell * size;
+      els.gridCanvas.width = dim;
+      els.gridCanvas.height = dim;
+      gridCtx.imageSmoothingEnabled = false;
+      gridCtx.clearRect(0, 0, dim, dim);
+
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          gridCtx.fillStyle = ((x + y) & 1) ? "#efe7da" : "#f7f2e8";
+          gridCtx.fillRect(x * cell, y * cell, cell, cell);
+        }
+      }
+      gridCtx.drawImage(pixelCanvas, 0, 0, dim, dim);
+
+      if (state.floating) {
+        const f = state.floating;
+        for (let y = 0; y < f.h; y++) {
+          for (let x = 0; x < f.w; x++) {
+            const i = (y * f.w + x) * 4;
+            if (f.data[i + 3] === 0) continue;
+            const dx = f.x + x;
+            const dy = f.y + y;
+            if (!inGrid(dx, dy) && !state.wrapMove) continue;
+            const px = ((dx % size) + size) % size;
+            const py = ((dy % size) + size) % size;
+            gridCtx.fillStyle = "rgba(" + f.data[i] + "," + f.data[i + 1] + "," + f.data[i + 2] + "," + (f.data[i + 3] / 255) + ")";
+            gridCtx.fillRect(px * cell, py * cell, cell, cell);
+          }
+        }
+      }
+
+      if (state.showGrid && cell >= 4) {
+        gridCtx.strokeStyle = "rgba(70, 58, 42, 0.28)";
+        gridCtx.lineWidth = 1;
+        gridCtx.beginPath();
+        for (let i = 0; i <= size; i++) {
+          const p = i * cell + 0.5;
+          gridCtx.moveTo(p, 0);
+          gridCtx.lineTo(p, dim);
+          gridCtx.moveTo(0, p);
+          gridCtx.lineTo(dim, p);
+        }
+        gridCtx.stroke();
+      }
+
+      if (state.showGuides) {
+        gridCtx.strokeStyle = "rgba(15, 110, 107, 0.7)";
+        gridCtx.lineWidth = 2;
+        gridCtx.beginPath();
+        for (let i = 0; i <= size; i += state.guideEvery) {
+          const p = i * cell + 0.5;
+          gridCtx.moveTo(p, 0);
+          gridCtx.lineTo(p, dim);
+          gridCtx.moveTo(0, p);
+          gridCtx.lineTo(dim, p);
+        }
+        gridCtx.stroke();
+      }
+
+      const sel = state.floating || state.selection;
+      if (sel) {
+        gridCtx.strokeStyle = "#9b3a2f";
+        gridCtx.setLineDash([5, 4]);
+        gridCtx.lineWidth = 2;
+        gridCtx.strokeRect(sel.x * cell + 1, sel.y * cell + 1, sel.w * cell - 2, sel.h * cell - 2);
+        gridCtx.setLineDash([]);
+      }
+
+      els.gridMeta.textContent = size + " × " + size + (state.pendingSize !== size ? "  →  " + state.pendingSize + " pending" : "");
+      els.gridCanvas.className = "tool-" + state.tool + (state.drag && state.drag.kind === "pan" ? " dragging" : "");
+    }
+
+    function renderAll() {
+      renderSource();
+      renderGrid();
+      updateHistoryButtons();
+    }
+
+    function pointerToSource(e) {
+      const rect = els.sourceCanvas.getBoundingClientRect();
+      return {
+        x: (e.clientX - rect.left) * (state.image.width / rect.width),
+        y: (e.clientY - rect.top) * (state.image.height / rect.height)
+      };
+    }
+
+    function pointerToCell(e) {
+      const rect = els.gridCanvas.getBoundingClientRect();
+      const x = Math.floor((e.clientX - rect.left) / rect.width * state.gridSize);
+      const y = Math.floor((e.clientY - rect.top) / rect.height * state.gridSize);
+      return { x, y };
+    }
+
+    function hitCropHandle(pt) {
+      const crop = activeCrop();
+      const tol = Math.max(8, state.image.width / els.sourceCanvas.width * 8);
+      const corners = {
+        nw: [crop.x, crop.y],
+        ne: [crop.x + crop.w, crop.y],
+        sw: [crop.x, crop.y + crop.h],
+        se: [crop.x + crop.w, crop.y + crop.h]
+      };
+      for (const key of Object.keys(corners)) {
+        const [hx, hy] = corners[key];
+        if (Math.abs(pt.x - hx) <= tol && Math.abs(pt.y - hy) <= tol) return key;
+      }
+      const full = crop.x <= 0 && crop.y <= 0 && crop.w >= state.image.width && crop.h >= state.image.height;
+      if (!full && pt.x >= crop.x && pt.x <= crop.x + crop.w && pt.y >= crop.y && pt.y <= crop.y + crop.h) return "move";
+      return "new";
+    }
+
+    function normalizeRect(a, b) {
+      const x = Math.max(0, Math.min(a.x, b.x));
+      const y = Math.max(0, Math.min(a.y, b.y));
+      const x2 = Math.min(state.image.width, Math.max(a.x, b.x));
+      const y2 = Math.min(state.image.height, Math.max(a.y, b.y));
+      return { x, y, w: Math.max(1, x2 - x), h: Math.max(1, y2 - y) };
+    }
+
+    function shiftPixels(dx, dy) {
+      dx = Math.round(dx);
+      dy = Math.round(dy);
+      if (!dx && !dy) return;
+      const size = state.gridSize;
+      const next = new Uint8ClampedArray(state.pixels.length);
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          let nx = x + dx;
+          let ny = y + dy;
+          if (state.wrapMove) {
+            nx = (nx + size) % size;
+            ny = (ny + size) % size;
+          } else if (!inGrid(nx, ny)) {
+            continue;
+          }
+          const si = idx(x, y, size);
+          const di = idx(nx, ny, size);
+          next[di] = state.pixels[si];
+          next[di + 1] = state.pixels[si + 1];
+          next[di + 2] = state.pixels[si + 2];
+          next[di + 3] = state.pixels[si + 3];
+        }
+      }
+      state.pixels = next;
+      state.edited = true;
+    }
+
+    function paintBrush(x, y, erase) {
+      const r = Math.max(0, state.brushSize - 1);
+      const color = erase ? [0, 0, 0, 0] : hexToRgba(state.brushColor);
+      for (let oy = -r; oy <= r; oy++) {
+        for (let ox = -r; ox <= r; ox++) {
+          if (ox * ox + oy * oy > r * r + r) continue;
+          setPixel(x + ox, y + oy, color);
+        }
+      }
+      state.edited = true;
+    }
+
+    function paintLine(x0, y0, x1, y1, erase) {
+      let dx = Math.abs(x1 - x0), sx = x0 < x1 ? 1 : -1;
+      let dy = -Math.abs(y1 - y0), sy = y0 < y1 ? 1 : -1;
+      let err = dx + dy;
+      while (true) {
+        paintBrush(x0, y0, erase);
+        if (x0 === x1 && y0 === y1) break;
+        const e2 = 2 * err;
+        if (e2 >= dy) { err += dy; x0 += sx; }
+        if (e2 <= dx) { err += dx; y0 += sy; }
+      }
+    }
+
+    function rectFromCells(a, b) {
+      const x = Math.max(0, Math.min(a.x, b.x));
+      const y = Math.max(0, Math.min(a.y, b.y));
+      const x2 = Math.min(state.gridSize - 1, Math.max(a.x, b.x));
+      const y2 = Math.min(state.gridSize - 1, Math.max(a.y, b.y));
+      return { x, y, w: x2 - x + 1, h: y2 - y + 1 };
+    }
+
+    function copyRect(sel) {
+      const data = new Uint8ClampedArray(sel.w * sel.h * 4);
+      for (let y = 0; y < sel.h; y++) {
+        for (let x = 0; x < sel.w; x++) {
+          const src = getPixel(sel.x + x, sel.y + y);
+          const i = (y * sel.w + x) * 4;
+          data[i] = src[0]; data[i + 1] = src[1]; data[i + 2] = src[2]; data[i + 3] = src[3];
+        }
+      }
+      return data;
+    }
+
+    function clearRect(sel) {
+      for (let y = 0; y < sel.h; y++) {
+        for (let x = 0; x < sel.w; x++) setPixel(sel.x + x, sel.y + y, [0, 0, 0, 0]);
+      }
+    }
+
+    function liftSelection() {
+      if (!state.selection || state.floating) return;
+      state.floating = {
+        x: state.selection.x,
+        y: state.selection.y,
+        w: state.selection.w,
+        h: state.selection.h,
+        data: copyRect(state.selection)
+      };
+      clearRect(state.selection);
+      state.edited = true;
+    }
+
+    function stampFloating() {
+      if (!state.floating) return;
+      const f = state.floating;
+      for (let y = 0; y < f.h; y++) {
+        for (let x = 0; x < f.w; x++) {
+          const i = (y * f.w + x) * 4;
+          if (f.data[i + 3] === 0) continue;
+          let dx = f.x + x;
+          let dy = f.y + y;
+          if (state.wrapMove) {
+            dx = (dx + state.gridSize) % state.gridSize;
+            dy = (dy + state.gridSize) % state.gridSize;
+          }
+          setPixel(dx, dy, [f.data[i], f.data[i + 1], f.data[i + 2], f.data[i + 3]]);
+        }
+      }
+      state.selection = { x: f.x, y: f.y, w: f.w, h: f.h };
+      state.floating = null;
+      state.edited = true;
+      renderGrid();
+      setStatus("Stamped selection.");
+    }
+
+    function cancelFloating() {
+      if (!state.floating) {
+        state.selection = null;
+        renderGrid();
+        return;
+      }
+      undo();
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      try {
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setStatus("Exported " + filename + ".");
+      } catch (err) {
+        window.open(url, "_blank");
+        setStatus("Download was blocked. The file opened in a new tab.");
+      }
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }
+
+    function exportPng(withGrid) {
+      const size = state.gridSize;
+      const scale = Number(els.exportScale.value);
+      const canvas = document.createElement("canvas");
+      canvas.width = size * scale;
+      canvas.height = size * scale;
+      const ctx = canvas.getContext("2d");
+      ctx.imageSmoothingEnabled = false;
+      if (els.exportWhite.checked) {
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+      pixelCanvas.width = size;
+      pixelCanvas.height = size;
+      pixelCtx.putImageData(new ImageData(clonePixels(state.pixels), size, size), 0, 0);
+      ctx.drawImage(pixelCanvas, 0, 0, canvas.width, canvas.height);
+      if (withGrid) {
+        ctx.strokeStyle = "rgba(40, 32, 24, 0.35)";
+        ctx.lineWidth = 1;
+        for (let i = 0; i <= size; i++) {
+          const p = i * scale + 0.5;
+          ctx.beginPath();
+          ctx.moveTo(p, 0);
+          ctx.lineTo(p, canvas.height);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(0, p);
+          ctx.lineTo(canvas.width, p);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = "rgba(15, 110, 107, 0.85)";
+        ctx.lineWidth = 2;
+        for (let i = 0; i <= size; i += state.guideEvery) {
+          const p = i * scale + 0.5;
+          ctx.beginPath();
+          ctx.moveTo(p, 0);
+          ctx.lineTo(p, canvas.height);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(0, p);
+          ctx.lineTo(canvas.width, p);
+          ctx.stroke();
+        }
+      }
+      canvas.toBlob(function (blob) {
+        if (!blob) {
+          setStatus("PNG export failed in this browser.");
+          return;
+        }
+        downloadBlob(blob, withGrid ? "pixelcraft-grid.png" : "pixelcraft.png");
+      }, "image/png");
+    }
+
+    function bytesToBase64(bytes) {
+      let binary = "";
+      const chunk = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunk) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+      }
+      return btoa(binary);
+    }
+
+    function base64ToBytes(b64) {
+      const binary = atob(b64);
+      const out = new Uint8ClampedArray(binary.length);
+      for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
+      return out;
+    }
+
+    function exportJson() {
+      const payload = {
+        app: "PixelCraft Grid Editor",
+        version: 1,
+        gridSize: state.gridSize,
+        pixels: bytesToBase64(state.pixels),
+        threshold: state.threshold,
+        invert: state.invert,
+        strokePreserve: state.strokePreserve,
+        keepColor: state.keepColor,
+        showGrid: state.showGrid,
+        showGuides: state.showGuides,
+        guideEvery: state.guideEvery,
+        wrapMove: state.wrapMove,
+        crop: state.crop,
+        cropEnabled: state.cropEnabled
+      };
+      if (state.image && state.image.src && state.image.src.indexOf("data:") === 0) {
+        payload.sourceDataUrl = state.image.src;
+      } else if (state.image) {
+        try {
+          const c = document.createElement("canvas");
+          c.width = state.image.width;
+          c.height = state.image.height;
+          c.getContext("2d").drawImage(state.image, 0, 0);
+          payload.sourceDataUrl = c.toDataURL("image/png");
+        } catch (err) {
+          /* tainted or too large; grid still exports */
+        }
+      }
+      const blob = new Blob([JSON.stringify(payload)], { type: "application/json" });
+      downloadBlob(blob, "pixelcraft-project.json");
+    }
+
+    function importJsonFile(file) {
+      const reader = new FileReader();
+      reader.onload = function () {
+        try {
+          const data = JSON.parse(String(reader.result));
+          if (!data || data.app !== "PixelCraft Grid Editor" || !data.pixels) {
+            throw new Error("Not a PixelCraft project");
+          }
+          pushUndo();
+          const size = Number(data.gridSize) || 64;
+          resizeBuffer(size);
+          state.pendingSize = size;
+          const bytes = base64ToBytes(data.pixels);
+          if (bytes.length !== state.pixels.length) throw new Error("Pixel buffer size mismatch");
+          state.pixels = bytes;
+          state.threshold = data.threshold ?? 128;
+          state.invert = !!data.invert;
+          state.strokePreserve = data.strokePreserve !== false;
+          state.keepColor = !!data.keepColor;
+          state.showGrid = data.showGrid !== false;
+          state.showGuides = data.showGuides !== false;
+          state.guideEvery = data.guideEvery === 10 ? 10 : 8;
+          state.wrapMove = !!data.wrapMove;
+          state.crop = data.crop || state.crop;
+          state.cropEnabled = data.cropEnabled !== false;
+          state.edited = true;
+          els.showGrid.checked = state.showGrid;
+          els.showGuides.checked = state.showGuides;
+          els.guideEvery.value = String(state.guideEvery);
+          els.wrapMove.checked = state.wrapMove;
+          els.strokePreserve.checked = state.strokePreserve;
+          els.keepColor.checked = state.keepColor;
+          els.cropEnabled.checked = state.cropEnabled;
+          syncControlsFromState();
+          if (data.sourceDataUrl) {
+            const img = new Image();
+            img.onload = function () {
+              state.image = img;
+              state.imageName = "imported-project";
+              renderAll();
+            };
+            img.src = data.sourceDataUrl;
+          } else {
+            renderAll();
+          }
+          setStatus("Imported JSON project.");
+        } catch (err) {
+          setStatus("Could not import that JSON file.");
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function bind() {
+      els.pick.addEventListener("click", function () {
+        try { els.file.click(); }
+        catch (err) { setStatus("File picker is blocked here. Paste an image or open this page in a new tab."); }
+      });
+      els.file.addEventListener("change", function () { readFile(els.file.files[0]); els.file.value = ""; });
+      els.sample.addEventListener("click", makeSample);
+      els.jsonInput.addEventListener("change", function () {
+        if (els.jsonInput.files[0]) importJsonFile(els.jsonInput.files[0]);
+        els.jsonInput.value = "";
+      });
+
+      ["dragenter", "dragover"].forEach((ev) => {
+        document.addEventListener(ev, function (e) {
+          e.preventDefault();
+          els.drop.classList.add("dragover");
+        });
+      });
+      ["dragleave", "drop"].forEach((ev) => {
+        document.addEventListener(ev, function (e) {
+          e.preventDefault();
+          els.drop.classList.remove("dragover");
+        });
+      });
+      document.addEventListener("drop", function (e) {
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file) readFile(file);
+      });
+      document.addEventListener("paste", function (e) {
+        const items = e.clipboardData && e.clipboardData.items;
+        if (!items) return;
+        for (const item of items) {
+          if (item.type.indexOf("image/") === 0) {
+            readFile(item.getAsFile());
+            break;
+          }
+        }
+      });
+
+      els.threshold.addEventListener("input", function () {
+        state.threshold = Number(els.threshold.value);
+        els.thresholdVal.textContent = String(state.threshold);
+      });
+      els.threshold.addEventListener("change", function () { if (state.image) pixelate(true); });
+      els.invert.addEventListener("change", function () {
+        state.invert = els.invert.checked;
+        if (state.image) pixelate(true);
+      });
+      els.strokePreserve.addEventListener("change", function () {
+        state.strokePreserve = els.strokePreserve.checked;
+        if (state.image) pixelate(true);
+      });
+      els.keepColor.addEventListener("change", function () {
+        state.keepColor = els.keepColor.checked;
+        if (state.image) pixelate(true);
+      });
+      els.cropEnabled.addEventListener("change", function () {
+        state.cropEnabled = els.cropEnabled.checked;
+        renderSource();
+      });
+      els.resetCrop.addEventListener("click", function () {
+        if (!state.image) return;
+        state.crop = fullCrop();
+        renderSource();
+        setStatus("Crop reset to the full image.");
+      });
+      els.repixel.addEventListener("click", function () { pixelate(true); });
+
+      els.resolution.addEventListener("input", function () {
+        state.pendingSize = Number(els.resolution.value);
+        els.resVal.textContent = state.pendingSize + " × " + state.pendingSize;
+        document.querySelectorAll(".preset").forEach((btn) => {
+          btn.classList.toggle("active", Number(btn.dataset.size) === state.pendingSize);
+        });
+        renderGrid();
+      });
+      document.querySelectorAll(".preset").forEach((btn) => {
+        btn.addEventListener("click", function () {
+          state.pendingSize = Number(btn.dataset.size);
+          els.resolution.value = String(state.pendingSize);
+          syncControlsFromState();
+          renderGrid();
+        });
+      });
+      els.showGrid.addEventListener("change", function () { state.showGrid = els.showGrid.checked; renderGrid(); });
+      els.showGuides.addEventListener("change", function () { state.showGuides = els.showGuides.checked; renderGrid(); });
+      els.guideEvery.addEventListener("change", function () { state.guideEvery = Number(els.guideEvery.value); renderGrid(); });
+      els.brushSize.addEventListener("input", function () { state.brushSize = Number(els.brushSize.value); });
+      els.brushColor.addEventListener("input", function () { state.brushColor = els.brushColor.value; });
+      els.wrapMove.addEventListener("change", function () { state.wrapMove = els.wrapMove.checked; });
+
+      document.querySelectorAll(".tool").forEach((btn) => {
+        btn.addEventListener("click", function () {
+          if (state.floating) stampFloating();
+          state.tool = btn.dataset.tool;
+          document.querySelectorAll(".tool").forEach((b) => b.classList.toggle("active", b === btn));
+          renderGrid();
+        });
+      });
+
+      els.applyNudge.addEventListener("click", function () {
+        pushUndo();
+        shiftPixels(Number(els.nudgeX.value) || 0, Number(els.nudgeY.value) || 0);
+        renderGrid();
+      });
+      els.stamp.addEventListener("click", function () {
+        if (state.floating) stampFloating();
+      });
+      els.clearSel.addEventListener("click", function () {
+        if (!state.selection && !state.floating) return;
+        pushUndo();
+        if (state.floating) {
+          state.floating = null;
+        } else if (state.selection) {
+          clearRect(state.selection);
+        }
+        state.selection = null;
+        state.edited = true;
+        renderGrid();
+      });
+      els.clearGrid.addEventListener("click", function () {
+        pushUndo();
+        state.pixels.fill(0);
+        state.selection = null;
+        state.floating = null;
+        state.edited = true;
+        renderGrid();
+      });
+      els.undo.addEventListener("click", undo);
+      els.redo.addEventListener("click", redo);
+      els.exportPng.addEventListener("click", function () { exportPng(false); });
+      els.exportGridPng.addEventListener("click", function () { exportPng(true); });
+      els.exportJson.addEventListener("click", exportJson);
+      els.importJson.addEventListener("click", function () { els.jsonInput.click(); });
+
+      els.sourceCanvas.addEventListener("pointerdown", function (e) {
+        if (!state.image || !state.cropEnabled) return;
+        try { els.sourceCanvas.setPointerCapture(e.pointerId); } catch (err) {}
+        const pt = pointerToSource(e);
+        const hit = hitCropHandle(pt);
+        state.drag = { kind: "crop", hit, start: pt, orig: { ...activeCrop() } };
+      });
+      els.sourceCanvas.addEventListener("pointermove", function (e) {
+        if (!state.drag || state.drag.kind !== "crop" || !state.image) return;
+        const pt = pointerToSource(e);
+        const d = state.drag;
+        if (d.hit === "new") {
+          state.crop = normalizeRect(d.start, pt);
+        } else if (d.hit === "move") {
+          const nx = d.orig.x + (pt.x - d.start.x);
+          const ny = d.orig.y + (pt.y - d.start.y);
+          state.crop = {
+            x: Math.max(0, Math.min(state.image.width - d.orig.w, nx)),
+            y: Math.max(0, Math.min(state.image.height - d.orig.h, ny)),
+            w: d.orig.w,
+            h: d.orig.h
+          };
+        } else {
+          let x1 = d.orig.x, y1 = d.orig.y, x2 = d.orig.x + d.orig.w, y2 = d.orig.y + d.orig.h;
+          if (d.hit.indexOf("w") !== -1) x1 = pt.x;
+          if (d.hit.indexOf("e") !== -1) x2 = pt.x;
+          if (d.hit.indexOf("n") !== -1) y1 = pt.y;
+          if (d.hit.indexOf("s") !== -1) y2 = pt.y;
+          state.crop = normalizeRect({ x: x1, y: y1 }, { x: x2, y: y2 });
+        }
+        renderSource();
+      });
+      els.sourceCanvas.addEventListener("pointerup", function () {
+        if (state.drag && state.drag.kind === "crop") state.drag = null;
+      });
+
+      els.gridCanvas.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+      els.gridCanvas.addEventListener("pointerdown", function (e) {
+        e.preventDefault();
+        try { els.gridCanvas.setPointerCapture(e.pointerId); } catch (err) {}
+        const cell = pointerToCell(e);
+        const erase = e.button === 2 || state.tool === "eraser";
+        if (state.tool === "pan") {
+          pushUndo();
+          state.drag = { kind: "pan", last: cell, moved: false };
+        } else if (state.tool === "brush" || state.tool === "eraser" || e.button === 2) {
+          pushUndo();
+          paintBrush(cell.x, cell.y, erase);
+          state.drag = { kind: "paint", last: cell, erase };
+          renderGrid();
+        } else if (state.tool === "select") {
+          const sel = state.floating || state.selection;
+          const inside = sel && cell.x >= sel.x && cell.y >= sel.y && cell.x < sel.x + sel.w && cell.y < sel.y + sel.h;
+          if (inside) {
+            pushUndo();
+            if (!state.floating) liftSelection();
+            state.drag = { kind: "float", last: cell };
+          } else {
+            if (state.floating) stampFloating();
+            state.selection = { x: cell.x, y: cell.y, w: 1, h: 1 };
+            state.drag = { kind: "marquee", start: cell };
+          }
+          renderGrid();
+        }
+      });
+      els.gridCanvas.addEventListener("pointermove", function (e) {
+        const cell = pointerToCell(e);
+        state.hover = cell;
+        els.hoverMeta.textContent = inGrid(cell.x, cell.y) ? ("Cell " + cell.x + ", " + cell.y) : "Cell —";
+        if (!state.drag) return;
+        if (state.drag.kind === "pan") {
+          const dx = cell.x - state.drag.last.x;
+          const dy = cell.y - state.drag.last.y;
+          if (dx || dy) {
+            shiftPixels(dx, dy);
+            state.drag.last = cell;
+            state.drag.moved = true;
+            renderGrid();
+          }
+        } else if (state.drag.kind === "paint") {
+          paintLine(state.drag.last.x, state.drag.last.y, cell.x, cell.y, state.drag.erase);
+          state.drag.last = cell;
+          renderGrid();
+        } else if (state.drag.kind === "marquee") {
+          state.selection = rectFromCells(state.drag.start, cell);
+          renderGrid();
+        } else if (state.drag.kind === "float" && state.floating) {
+          state.floating.x += cell.x - state.drag.last.x;
+          state.floating.y += cell.y - state.drag.last.y;
+          state.drag.last = cell;
+          renderGrid();
+        }
+      });
+      function endGridDrag() {
+        if (state.drag && state.drag.kind === "pan" && !state.drag.moved) {
+          state.undo.pop();
+          updateHistoryButtons();
+        }
+        state.drag = null;
+        renderGrid();
+      }
+      els.gridCanvas.addEventListener("pointerup", endGridDrag);
+      els.gridCanvas.addEventListener("pointercancel", endGridDrag);
+
+      window.addEventListener("keydown", function (e) {
+        const tag = (e.target && e.target.tagName) || "";
+        if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+        const meta = e.ctrlKey || e.metaKey;
+        if (meta && e.key.toLowerCase() === "z") {
+          e.preventDefault();
+          if (e.shiftKey) redo(); else undo();
+          return;
+        }
+        if (meta && e.key.toLowerCase() === "y") {
+          e.preventDefault();
+          redo();
+          return;
+        }
+        if (e.key === "Enter" && state.floating) {
+          e.preventDefault();
+          stampFloating();
+          return;
+        }
+        if (e.key === "Escape") {
+          cancelFloating();
+          return;
+        }
+        const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+        if (arrows[e.key]) {
+          e.preventDefault();
+          const [dx, dy] = arrows[e.key];
+          if (state.tool === "select" && state.floating) {
+            state.floating.x += dx;
+            state.floating.y += dy;
+            renderGrid();
+          } else {
+            pushUndo();
+            shiftPixels(dx, dy);
+            renderGrid();
+          }
+        }
+      });
+
+      window.addEventListener("resize", renderAll);
+    }
+
+    function setupSandboxHelp() {
+      const embedded = window.self !== window.top;
+      els.openTab.href = location.href;
+      if (embedded) els.banner.classList.add("show");
+      try {
+        els.file.disabled = false;
+      } catch (err) {
+        els.banner.classList.add("show");
+      }
+    }
+
+    bind();
+    setupSandboxHelp();
+    updateHistoryButtons();
+    renderAll();
+    makeSample();
+  })();
+  </script>
+</body>
+</html>
